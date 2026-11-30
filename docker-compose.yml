@@ -163,6 +163,29 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:?Set GEMINI_API_KEY in .env (see .env.example)}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
 
+  # imports the XML access logs in the input folder into PostgreSQL (table document_access_log)
+  batch-processor:
+    build:
+      context: ./src
+      dockerfile: batch-processor/Dockerfile
+    container_name: dms-batch-processor
+    # runs one import and exits; the daily schedule (e.g. 01:00) is added in the second half of sprint 6 task 2
+    restart: "no"
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres-db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-dms_db}
+      POSTGRES_USER: ${POSTGRES_USER:-dms_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dms_password_change_me}
+      BATCH_INPUT_DIR: /data/input
+      LOG_LEVEL: INFO
+    volumes:
+      # read-only: the batch must not change the files of the external systems (archiving comes later)
+      - ./src/batch-processor/samples:/data/input:ro
+
   rest-api:
     build:
       context: ./src/rest-api
