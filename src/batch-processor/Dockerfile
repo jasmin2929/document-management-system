@@ -18,6 +18,9 @@ RUN pytest --cov=batch_processor --cov-report=term-missing tests && touch /tmp/t
 
 FROM base AS runtime
 COPY --from=test /tmp/tests-passed /tmp/tests-passed
-RUN useradd --create-home --uid 1000 batch
+# /data is owned by the service user, so a named volume mounted there inherits that ownership
+RUN useradd --create-home --uid 1000 batch \
+    && mkdir -p /data/input /data/archive /data/error \
+    && chown -R batch:batch /data
 USER batch
 CMD ["python", "-m", "batch_processor"]

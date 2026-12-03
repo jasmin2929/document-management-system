@@ -12,3 +12,7 @@ class InvalidAccessLogException(BatchProcessorException):
 
 class PersistenceException(BatchProcessorException):
     """Persistence layer: the database is unreachable or rejected the data."""
+
+
+class FileHandlingException(BatchProcessorException):
+    """File handling layer: an imported or rejected file could not be archived, moved or removed."""

@@ -163,28 +163,55 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:?Set GEMINI_API_KEY in .env (see .env.example)}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
 
-  # imports the XML access logs in the input folder into PostgreSQL (table document_access_log)
+  # copies the sample access logs into the batch input folder, so "docker compose up" has data to import.
+  # cp -n never overwrites a file that is still waiting in the input folder.
+  batch-seed:
+    image: busybox:1.37
+    container_name: dms-batch-seed
+    restart: "no"
+    command:
+      - sh
+      - -c
+      - mkdir -p /data/input /data/archive /data/error && cp -n /seed/*.xml /data/input/ && chown -R 1000:1000 /data
+    volumes:
+      - ./src/batch-processor/samples:/seed:ro
+      - batch-data:/data
+
+  # imports the XML access logs from /data/input into PostgreSQL (table document_access_log) on a daily
+  # schedule and archives the imported files to /data/archive (rejected files go to /data/error)
   batch-processor:
     build:
       context: ./src
       dockerfile: batch-processor/Dockerfile
     container_name: dms-batch-processor
-    # runs one import and exits; the daily schedule (e.g. 01:00) is added in the second half of sprint 6 task 2
-    restart: "no"
+    # long-running scheduler service
+    restart: unless-stopped
+    # a run in progress gets time to finish the current file on docker stop
+    stop_grace_period: 30s
     depends_on:
       postgres-db:
         condition: service_healthy
+      batch-seed:
+        condition: service_completed_successfully
     environment:
       POSTGRES_HOST: postgres-db
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-dms_db}
       POSTGRES_USER: ${POSTGRES_USER:-dms_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dms_password_change_me}
+      BATCH_SCHEDULE: ${BATCH_SCHEDULE:-01:00}
+      BATCH_TIMEZONE: ${BATCH_TIMEZONE:-Europe/Vienna}
+      # imports right after startup as well, so the result is visible without waiting until 01:00
+      BATCH_RUN_ON_STARTUP: ${BATCH_RUN_ON_STARTUP:-true}
+      BATCH_FILE_PATTERNS: ${BATCH_FILE_PATTERNS:-access-log-*.xml}
+      BATCH_PROCESSED_ACTION: ${BATCH_PROCESSED_ACTION:-archive}
       BATCH_INPUT_DIR: /data/input
+      BATCH_ARCHIVE_DIR: /data/archive
+      BATCH_ERROR_DIR: /data/error
       LOG_LEVEL: INFO
     volumes:
-      # read-only: the batch must not change the files of the external systems (archiving comes later)
-      - ./src/batch-processor/samples:/data/input:ro
+      # input, archive and error folder on one volume: archiving is then an atomic rename
+      - batch-data:/data
 
   rest-api:
     build:
@@ -234,3 +261,4 @@ volumes:
   rabbitmq-data:
   rustfs-data:
   elasticsearch-data:
+  batch-data:

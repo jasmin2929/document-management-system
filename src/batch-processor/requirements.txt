@@ -1,2 +1,4 @@
 lxml==6.1.3
 psycopg[binary]==3.3.8
+# IANA time zone data for zoneinfo (BATCH_TIMEZONE): slim images do not ship /usr/share/zoneinfo reliably
+tzdata==2025.2
