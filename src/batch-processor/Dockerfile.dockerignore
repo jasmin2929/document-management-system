@@ -1,0 +1,13 @@
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.coverage
+**/htmlcov
+**/.venv
+**/venv
+rest-api
+web-ui
+mobile-app
+ocr-worker
+genai-worker
+worker-common

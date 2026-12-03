@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- How often each document was opened in the partner portal on 2026-11-29 -->
+<accessLog sourceSystem="partner-portal" date="2026-11-29">
+    <entry documentId="1" accessCount="5"/>
+    <entry documentId="3" accessCount="0"/>
+    <entry documentId="4" accessCount="21"/>
+</accessLog>

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Access-log format for the DMS batch import.
+  One file per external system and day; each entry says how often a document was accessed.
+
+  <accessLog sourceSystem="partner-portal" date="2026-11-29">
+    <entry documentId="5" accessCount="12"/>
+  </accessLog>
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+
+    <xs:element name="accessLog">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="entry" type="EntryType" minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+            <xs:attribute name="sourceSystem" type="SourceSystemType" use="required"/>
+            <xs:attribute name="date" type="PlainDateType" use="required"/>
+        </xs:complexType>
+        <!-- a document may appear only once per file, otherwise its count would be ambiguous -->
+        <xs:unique name="uniqueDocumentId">
+            <xs:selector xpath="entry"/>
+            <xs:field xpath="@documentId"/>
+        </xs:unique>
+    </xs:element>
+
+    <xs:complexType name="EntryType">
+        <xs:attribute name="documentId" type="DocumentIdType" use="required"/>
+        <xs:attribute name="accessCount" type="AccessCountType" use="required"/>
+    </xs:complexType>
+
+    <!-- same range as the BIGINT id column of the documents table -->
+    <xs:simpleType name="DocumentIdType">
+        <xs:restriction base="xs:long">
+            <xs:minInclusive value="1"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="AccessCountType">
+        <xs:restriction base="xs:int">
+            <xs:minInclusive value="0"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <!-- name of the external system, stored in the database and written to the log -->
+    <xs:simpleType name="SourceSystemType">
+        <xs:restriction base="xs:string">
+            <xs:pattern value="[A-Za-z0-9._\-]{1,100}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <!-- YYYY-MM-DD only: xs:date alone would also allow a time zone like "2026-11-29Z" -->
+    <xs:simpleType name="PlainDateType">
+        <xs:restriction base="xs:date">
+            <xs:pattern value="\d{4}-\d{2}-\d{2}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+</xs:schema>
