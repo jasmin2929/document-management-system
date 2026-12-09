@@ -32,6 +32,7 @@ import java.util.UUID;
 public class ObjectStorageService {
 
     static final String KEY_PREFIX = "documents/";
+    static final String PDF_CONTENT_TYPE = "application/pdf";
 
     private final S3Client s3Client;
     private final String bucket;
@@ -134,5 +135,19 @@ public class ObjectStorageService {
             log.warn("Rejected empty upload");
             throw new IllegalArgumentException("Cannot store empty file.");
         }
+        // only PDFs can be processed by the OCR worker; same rule as in the web UI and the mobile app
+        // (PDF content type or .pdf file name, as some clients send PDFs as application/octet-stream)
+        if (!isPdf(file)) {
+            log.warn("Rejected upload that is not a PDF: file='{}', type={}",
+                    LogSanitizer.sanitize(file.getOriginalFilename()), LogSanitizer.sanitize(file.getContentType()));
+            throw new IllegalArgumentException("Only PDF files are supported.");
+        }
+    }
+
+    private static boolean isPdf(MultipartFile file) {
+        String contentType = file.getContentType();
+        String filename = file.getOriginalFilename();
+        return (contentType != null && contentType.toLowerCase(Locale.ROOT).startsWith(PDF_CONTENT_TYPE))
+                || (filename != null && filename.toLowerCase(Locale.ROOT).endsWith(".pdf"));
     }
 }
