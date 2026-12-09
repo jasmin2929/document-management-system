@@ -3,10 +3,12 @@ package com.dms.rest_api.service;
 import com.dms.rest_api.dto.CategoryRequestDto;
 import com.dms.rest_api.dto.CategoryResponseDto;
 import com.dms.rest_api.entity.Category;
+import com.dms.rest_api.entity.Document;
 import com.dms.rest_api.exception.ResourceNotFoundException;
 import com.dms.rest_api.mapper.CategoryMapper;
 import com.dms.rest_api.logging.LogSanitizer;
 import com.dms.rest_api.repository.CategoryRepository;
+import com.dms.rest_api.repository.DocumentRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,10 +23,21 @@ public class CategoryService {
 
     private final CategoryRepository categoryRepository;
     private final CategoryMapper categoryMapper;
+    // DocumentService itself depends on CategoryService, so the cleanup uses these directly (no circular dependency)
+    private final DocumentRepository documentRepository;
+    private final ObjectStorageService objectStorageService;
+    private final SearchService searchService;
 
-    public CategoryService(CategoryRepository categoryRepository, CategoryMapper categoryMapper) {
+    public CategoryService(CategoryRepository categoryRepository,
+                           CategoryMapper categoryMapper,
+                           DocumentRepository documentRepository,
+                           ObjectStorageService objectStorageService,
+                           SearchService searchService) {
         this.categoryRepository = categoryRepository;
         this.categoryMapper = categoryMapper;
+        this.documentRepository = documentRepository;
+        this.objectStorageService = objectStorageService;
+        this.searchService = searchService;
     }
 
     @Transactional(readOnly = true)
@@ -69,8 +82,14 @@ public class CategoryService {
         if (!categoryRepository.existsById(id)) {
             throw new ResourceNotFoundException("Category not found with ID: " + id);
         }
+        // Category.documents uses CascadeType.ALL, so the database rows of its documents are deleted with it;
+        // their files in the object storage and their search entries have to be removed here
+        List<Document> documents = documentRepository.findByCategoryId(id);
+        for (Document document : documents) {
+            objectStorageService.deleteQuietly(document.getStoragePath());
+            searchService.deleteQuietly(document.getId());
+        }
         categoryRepository.deleteById(id);
-        // Category.documents uses CascadeType.ALL, so its documents are deleted as well
-        log.warn("Category {} deleted together with all of its documents", id);
+        log.warn("Category {} deleted together with its {} documents", id, documents.size());
     }
 }

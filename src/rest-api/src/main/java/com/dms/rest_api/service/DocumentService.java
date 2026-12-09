@@ -166,8 +166,9 @@ public class DocumentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Document not found with ID: " + id));
 
         objectStorageService.deleteQuietly(doc.getStoragePath());
+        searchService.deleteQuietly(doc.getId());
         documentRepository.delete(doc);
-        log.info("Document {} deleted", id);
+        log.info("Document {} deleted (file, search entry and database record)", id);
     }
 
     @RabbitListener(queues = RabbitConfig.OCR_RESULT_QUEUE)
@@ -185,7 +186,11 @@ public class DocumentService {
                 }
                 documentRepository.save(doc);
                 log.info("OCR result for document {} applied: status={}", doc.getId(), result.status());
-            }, () -> log.warn("OCR result for unknown document {} ignored (deleted in the meantime?)", result.documentId())));
+            }, () -> {
+                log.warn("OCR result for unknown document {} ignored (deleted in the meantime?)", result.documentId());
+                // the OCR worker indexes before it reports: remove the entry it just wrote for the deleted document
+                searchService.deleteQuietly(result.documentId());
+            }));
     }
 
     @RabbitListener(queues = RabbitConfig.GENAI_RESULT_QUEUE)

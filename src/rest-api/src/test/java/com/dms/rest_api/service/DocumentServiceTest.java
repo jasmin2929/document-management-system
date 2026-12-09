@@ -288,14 +288,26 @@ class DocumentServiceTest {
         }
 
         @Test
-        @DisplayName("deleteDocument() removes stored object and deletes database record")
-        void deleteDocument_Success_DeletesFileAndDbRecord() {
+        @DisplayName("deleteDocument() removes stored object, search entry and database record")
+        void deleteDocument_Success_DeletesFileSearchEntryAndDbRecord() {
             given(documentRepository.findById(1L)).willReturn(Optional.of(sampleDocument));
 
             documentService.deleteDocument(1L);
 
             verify(objectStorageService, times(1)).deleteQuietly(sampleDocument.getStoragePath());
+            verify(searchService, times(1)).deleteQuietly(1L);
             verify(documentRepository, times(1)).delete(sampleDocument);
+        }
+
+        @Test
+        @DisplayName("deleteDocument() with unknown ID throws and deletes nothing")
+        void deleteDocument_NotFound_Throws() {
+            given(documentRepository.findById(99L)).willReturn(Optional.empty());
+
+            assertThatThrownBy(() -> documentService.deleteDocument(99L))
+                    .isInstanceOf(ResourceNotFoundException.class);
+            verifyNoInteractions(objectStorageService, searchService);
+            verify(documentRepository, never()).delete(any());
         }
     }
 
@@ -336,6 +348,8 @@ class DocumentServiceTest {
             documentService.applyOcrResult(new OcrResultDto(99L, Document.DocumentStatus.PROCESSED, "text"));
 
             verify(documentRepository, never()).save(any());
+            // the worker already indexed the text: that entry of the deleted document is removed again
+            verify(searchService).deleteQuietly(99L);
         }
 
         @Test
