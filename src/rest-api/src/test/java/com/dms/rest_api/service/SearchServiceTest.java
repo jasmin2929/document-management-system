@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -12,9 +13,11 @@ import org.springframework.web.client.RestClient;
 import java.util.Base64;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class SearchServiceTest {
@@ -59,5 +62,41 @@ class SearchServiceTest {
 
         assertThatThrownBy(() -> searchService.searchDocumentIds("hello"))
                 .isInstanceOf(SearchException.class);
+    }
+
+    @Test
+    void deleteQuietlyRemovesTheEntryOfTheDocument() {
+        elasticsearch.expect(requestTo("http://es:9200/documents/_doc/7?refresh=true"))
+                .andExpect(method(HttpMethod.DELETE))
+                .andRespond(withSuccess("{\"result\":\"deleted\"}", MediaType.APPLICATION_JSON));
+
+        searchService.deleteQuietly(7L);
+
+        elasticsearch.verify();
+    }
+
+    @Test
+    void deleteQuietlyIgnoresDocumentsThatWereNeverIndexed() {
+        elasticsearch.expect(requestTo("http://es:9200/documents/_doc/7?refresh=true"))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+        assertThatCode(() -> searchService.deleteQuietly(7L)).doesNotThrowAnyException();
+        elasticsearch.verify();
+    }
+
+    @Test
+    void deleteQuietlyDoesNotThrowWhenElasticsearchIsDown() {
+        elasticsearch.expect(requestTo("http://es:9200/documents/_doc/7?refresh=true"))
+                .andRespond(withServerError());
+
+        assertThatCode(() -> searchService.deleteQuietly(7L)).doesNotThrowAnyException();
+        elasticsearch.verify();
+    }
+
+    @Test
+    void deleteQuietlyWithoutIdDoesNothing() {
+        searchService.deleteQuietly(null);
+
+        elasticsearch.verify();
     }
 }

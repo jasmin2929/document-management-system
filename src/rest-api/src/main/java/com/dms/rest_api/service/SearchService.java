@@ -2,7 +2,9 @@ package com.dms.rest_api.service;
 
 import com.dms.rest_api.exception.SearchException;
 import com.fasterxml.jackson.databind.JsonNode;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -13,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Full-text search over the OCR text the OCR worker indexed in Elasticsearch. */
+@Slf4j
 @Service
 public class SearchService {
 
@@ -50,6 +53,26 @@ public class SearchService {
             return ids;
         } catch (RestClientException ex) {
             throw new SearchException("Search is currently not available", ex);
+        }
+    }
+
+    /**
+     * Removes the search entry of a deleted document (the OCR worker indexes it with the document ID as _id).
+     * Not rethrown: deleting a document must not fail just because Elasticsearch is down; the search only
+     * returns documents that still exist in the database, so a leftover entry is never shown.
+     */
+    public void deleteQuietly(Long documentId) {
+        if (documentId == null) return;
+        try {
+            elasticsearch.delete()
+                    .uri("/{index}/_doc/{id}?refresh=true", index, documentId)
+                    .retrieve()
+                    // 404: never indexed (OCR still pending or failed) or already removed: nothing to do
+                    .onStatus(status -> status.value() == HttpStatus.NOT_FOUND.value(), (req, res) -> { })
+                    .toBodilessEntity();
+            log.debug("Removed document {} from search index '{}'", documentId, index);
+        } catch (RestClientException ex) {
+            log.warn("Could not remove document {} from search index '{}': {}", documentId, index, ex.getMessage());
         }
     }
 }
