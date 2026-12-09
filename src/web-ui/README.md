@@ -7,7 +7,7 @@ npm install
 npm run dev
 ```
 
-The dev server runs on http://localhost:5173 and proxies `/api` to `http://localhost:8081` (the REST API running via `docker compose up rest-api postgres-db`, or override with `VITE_API_PROXY_TARGET` in environment variables.).
+The dev server runs on http://localhost:5173 and proxies `/api` to `http://localhost:8080` (the REST API running via `docker compose up rest-api postgres-db`, or override with `VITE_API_PROXY_TARGET` in environment variables.).
 
 ## Production build
 
