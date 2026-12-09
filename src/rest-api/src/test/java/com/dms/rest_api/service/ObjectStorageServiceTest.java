@@ -89,6 +89,26 @@ class ObjectStorageServiceTest {
     }
 
     @Test
+    @DisplayName("store() rejects files that are not PDFs")
+    void store_NotAPdf_ThrowsException() {
+        MockMultipartFile textFile = new MockMultipartFile("file", "notes.txt", "text/plain", "hello".getBytes());
+
+        assertThatThrownBy(() -> objectStorageService.store(textFile))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Only PDF files are supported.");
+        verifyNoInteractions(s3Client);
+    }
+
+    @Test
+    @DisplayName("store() accepts a .pdf file sent with a generic content type")
+    void store_PdfWithGenericContentType_IsAccepted() {
+        MockMultipartFile file = new MockMultipartFile("file", "scan.pdf", "application/octet-stream", "x".getBytes());
+
+        assertThat(objectStorageService.store(file)).endsWith(".pdf");
+        verify(s3Client).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+    }
+
+    @Test
     @DisplayName("store() wraps storage server errors in a FileStorageException")
     void store_StorageUnavailable_ThrowsFileStorageException() {
         MockMultipartFile file = new MockMultipartFile("file", "test.pdf", "application/pdf", "x".getBytes());
