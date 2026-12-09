@@ -220,7 +220,7 @@ services:
     container_name: dms-rest-api
     restart: always
     ports:
-      - "${REST_API_PORT:-8081}:8081"
+      - "${REST_API_PORT:-8080}:8081"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-db:5432/${POSTGRES_DB:-dms_db}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-dms_user}
