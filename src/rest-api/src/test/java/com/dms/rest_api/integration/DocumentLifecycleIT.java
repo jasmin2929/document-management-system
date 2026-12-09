@@ -29,7 +29,7 @@ class DocumentLifecycleIT {
     private static final String PDF_TEXT = "Quarterly invoice";
     private static final String SEARCH_TERM = "quarterly";
 
-    private static final String BASE_URL = env("IT_BASE_URL", "http://localhost:8081");
+    private static final String BASE_URL = env("IT_BASE_URL", "http://localhost:8080");
     private static final Duration OCR_TIMEOUT = Duration.ofSeconds(Long.parseLong(env("IT_TIMEOUT_SECONDS", "180")));
     private static final boolean EXPECT_SUMMARY = Boolean.parseBoolean(env("IT_EXPECT_SUMMARY", "false"));
 

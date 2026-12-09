@@ -56,7 +56,7 @@ To use a different address (e.g. tunnel mode or a backend on another machine), c
 ```bash
 cd src/mobile-app
 npm install
-npm start          # = expo start --port 8082 (port 8081 is taken by the REST API)
+npm start          # = expo start --port 8082 (fixed port for the Expo dev server)
 ```
 
 **Open the app on the iPhone** (one of these):
